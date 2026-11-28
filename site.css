@@ -302,3 +302,6 @@ nav .links .ddm a{white-space:nowrap}
 .smg li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--b);border-radius:10px;background:var(--p)}
 .smg li a{font-weight:700;color:var(--t)}.smg li a:hover{color:var(--r2)}.smg li span{color:var(--m);font-size:13.5px}
 .ft h4{text-align:start}
+@media (min-width:901px){.hero .wrap{padding-top:44px}}
+@media (min-width:901px){.hero .cta .btn{padding-left:14px;padding-right:14px}.hero .cta{gap:10px}}
+@media (min-width:1200px){#free-paths .g{grid-template-columns:repeat(5,1fr)}}
