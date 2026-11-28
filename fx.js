@@ -133,12 +133,13 @@ var css='\
 #radar{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.9}\
 html[data-theme=light] #radar{opacity:.55}\
 .sx{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;position:fixed;inset-inline-end:14px;top:50%;transform:translateY(-50%);z-index:30;display:none;flex-direction:column;gap:2px;font:11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}\
-@media (min-width:1280px) and (hover:hover){.sx{display:flex}}\
+@media (min-width:1400px) and (hover:hover){.sx{display:flex}}\
+@media (max-width:1959px){.sx a em{display:none}}\
 .sx a{font-size:15px;display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--m);border:0;padding:6px 2px;min-height:0!important;text-decoration:none}\
 .sx a i{display:block;width:10px;height:1px;background:var(--b);transition:width .35s cubic-bezier(.215,.61,.355,1),background .35s}\
 .sx a b{font-weight:400;opacity:.8}\
-.sx a em{font-style:normal;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .35s,opacity .35s;color:var(--t)}\
-.sx a:hover em,.sx a.on em{max-width:180px;opacity:1}\
+.sx a em{font-style:normal;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;pointer-events:none;transition:max-width .35s,opacity .35s,padding .35s;color:var(--t);background:var(--p);border:1px solid transparent;border-radius:6px;padding:0}\
+.sx a:hover em,.sx a:focus-visible em{max-width:200px;opacity:1;padding:5px 9px;border-color:var(--b);box-shadow:0 6px 20px #0005}\
 .sx a.on{color:var(--t)}.sx a.on i{width:26px;background:var(--r)}\
 .sl{display:flex;gap:10px;align-items:center;font:12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--m);margin:0 0 14px}\
 .sl b{color:var(--r);font-weight:500}\
