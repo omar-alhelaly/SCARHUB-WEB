@@ -214,6 +214,7 @@
     if (n.kind === "free_plan_granted") return tr("You received a free subscription from the owner" + plan + "." + (until ? " Valid until " + until + "." : ""), "حصلت على اشتراك مجاني من المالك" + plan + "." + (until ? " صالح لحد " + until + "." : ""));
     if (n.kind === "free_plan_revoked") return tr("The owner ended your free subscription" + plan + ".", "المالك أنهى اشتراكك المجاني" + plan + ".");
     if (n.kind === "title_set") return tr("The owner gave you the title: " + (m.title || ""), "المالك اداك لقب: " + (m.title || ""));
+    if (n.kind === "announcement") return tr("What's new on SCARHUB: labs, 16 learning paths, certificates, 15 new tools, voice notes and device alerts. Tap to read the full list.", "الجديد في SCARHUB: لابز و16 مسار تعلّم وشهادات و15 أداة جديدة ورسائل صوتية وتنبيهات للجهاز. دوس تقرا القائمة كاملة.");
     if (n.kind === "title_cleared") return tr("The owner removed your title.", "المالك شال لقبك.");
     if (n.kind === "new_user") return tr("New user registered: " + (m.user || ""), "مستخدم جديد سجل: " + (m.user || ""));
     if (n.kind === "payment_pending") return tr("Your payment" + plan + " was received. Waiting for confirmation from the team.", "دفعتك" + plan + " اتسلمت. مستنية تأكيد الفريق.");
@@ -233,6 +234,7 @@
     if (n.kind === "dm_message" && m.key) return "community.html#dm=" + m.key;
     if (n.kind === "admins_message") return "community.html#chan=admins";
     if (n.kind === "help_message") return "community.html#chan=help";
+    if (n.kind === "announcement") return "updates.html";
     return null;
   }
   /* Web Push: device alerts while the site is closed (opt-in from the bell) */
@@ -354,7 +356,7 @@
       list.slice(0, 15).forEach(function (n) {
         var r = h("div", { "class": "nrow" + (n.read_at ? "" : " u") }, h("span", { text: noteText(n) }), h("span", { "class": "hint", text: new Date(n.created_at).toLocaleString(EN() ? "en-GB" : "ar-EG", { hour12: true }) }));
         if (n.kind === "payment_submitted" && isStaff()) r.appendChild(h("a", { href: "admin.html#payments", text: tr("Open Admin > payments", "افتح الإدارة > المدفوعات") }));
-        var nl = noteLink(n); if (nl) r.appendChild(h("a", { href: nl, text: tr("Open chat", "افتح الشات") })); pnl.appendChild(r); noteExtras(n, r);
+        var nl = noteLink(n); if (nl) r.appendChild(h("a", { href: nl, text: n.kind === "announcement" ? tr("Read what's new", "اقرا الجديد") : tr("Open chat", "افتح الشات") })); pnl.appendChild(r); noteExtras(n, r);
       });
       pnl.appendChild(h("p", null, h("a", { href: "account.html#inbox", text: tr("Open full inbox", "افتح صندوق الرسائل كامل") })));
       pnl.appendChild(pushBox());
