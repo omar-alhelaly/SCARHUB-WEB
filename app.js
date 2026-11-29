@@ -235,6 +235,38 @@
     if (n.kind === "help_message") return "community.html#chan=help";
     return null;
   }
+  /* Web Push: device alerts while the site is closed (opt-in from the bell) */
+  var VAPID = "BJJB_kscAZdvCQdBR-gPAstig5ECzVLRY_VCkj3vSSRTSht06LozlghWMPNdNzl2wprGu_XZpwIXEXq1Erhx9d0";
+  function b64u(v) { var p = "=".repeat((4 - v.length % 4) % 4), r = atob((v + p).replace(/-/g, "+").replace(/_/g, "/")), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
+  function pushOk() { return "serviceWorker" in navigator && "PushManager" in window && window.Notification; }
+  function pushBox() {
+    var box = h("div", { "class": "pushbox" });
+    (async function () {
+      if (!pushOk()) { var ios = /iphone|ipad|ipod/i.test(navigator.userAgent); box.appendChild(h("p", { "class": "hint", text: ios ? tr("On iPhone/iPad: tap Share, then Add to Home Screen, open SCAR from the home screen, then turn on alerts here.", "على الأيفون/الأيباد: دوس مشاركة، بعدين أضف للشاشة الرئيسية، افتح SCAR من الشاشة الرئيسية، وبعدها شغّل التنبيهات من هنا.") : tr("This browser does not support device alerts.", "المتصفح ده مش بيدعم تنبيهات الجهاز.") })); return; }
+      var reg = null, sub = null;
+      try { reg = await navigator.serviceWorker.getRegistration(); sub = reg ? await reg.pushManager.getSubscription() : null; } catch (e) {}
+      if (sub && Notification.permission === "granted") {
+        box.appendChild(h("p", { "class": "hint", text: tr("Device alerts are on (they arrive even when the site is closed).", "تنبيهات الجهاز شغالة (بتوصل حتى لو الموقع مقفول).") }));
+        box.appendChild(h("button", { type: "button", "class": "btn", text: tr("Turn off device alerts", "اقفل تنبيهات الجهاز"), on: { click: async function (e) { e.stopPropagation(); try { var j = sub.toJSON(); await sub.unsubscribe(); if (sb && j.endpoint) await sb.from("push_subscriptions").delete().eq("endpoint", j.endpoint); } catch (x) {} clear(box); box.appendChild(pushBox()); } } }));
+        return;
+      }
+      if (Notification.permission === "denied") { box.appendChild(h("p", { "class": "hint", text: tr("Alerts are blocked in your browser settings for this site.", "التنبيهات مقفولة من إعدادات المتصفح للموقع ده.") })); return; }
+      var msg = h("p", { "class": "hint" });
+      box.appendChild(h("button", { type: "button", "class": "btn", text: tr("Turn on device alerts", "شغّل تنبيهات الجهاز"), on: { click: async function (e) {
+        e.stopPropagation();
+        try {
+          var p = await Notification.requestPermission(); if (p !== "granted") { msg.textContent = tr("Permission was not given.", "ماتمش السماح."); return; }
+          var rg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
+          var sb2 = await rg.pushManager.getSubscription() || await rg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+          var j2 = sb2.toJSON(), r = await sb.rpc("save_push_subscription", { p_endpoint: j2.endpoint, p_p256dh: j2.keys.p256dh, p_auth: j2.keys.auth });
+          if (r.error) { msg.textContent = tr("Could not save. Try again.", "ماقدرتش أحفظ. جرّب تاني."); return; }
+          clear(box); box.appendChild(pushBox());
+        } catch (x) { msg.textContent = tr("Could not turn on alerts on this device.", "ماقدرتش أشغّل التنبيهات على الجهاز ده."); }
+      } } }));
+      box.appendChild(msg);
+    })();
+    return box;
+  }
   var NOTE_CHAT = { dm_message: 1, admins_message: 1, help_message: 1 }, noteSeen = null;
   function chatAlerts(list) {
     var cur = {}; list.forEach(function (n) { if (NOTE_CHAT[n.kind] && !n.read_at) cur[n.id + "|" + n.created_at] = n; });
@@ -300,8 +332,7 @@
         var nl = noteLink(n); if (nl) r.appendChild(h("a", { href: nl, text: tr("Open chat", "افتح الشات") })); pnl.appendChild(r); noteExtras(n, r);
       });
       pnl.appendChild(h("p", null, h("a", { href: "account.html#inbox", text: tr("Open full inbox", "افتح صندوق الرسائل كامل") })));
-      if (window.Notification && Notification.permission === "default") pnl.appendChild(h("button", { type: "button", "class": "btn", text: tr("Turn on browser alerts", "شغّل تنبيهات المتصفح"), on: { click: function (e) { e.stopPropagation(); try { Notification.requestPermission().then(function () { render(list); }); } catch (x) {} } } }));
-      else if (window.Notification && Notification.permission === "granted") pnl.appendChild(h("p", { "class": "hint", text: tr("Browser alerts are on (while the site is open in a tab).", "تنبيهات المتصفح شغالة (والموقع مفتوح في تاب).") }));
+      pnl.appendChild(pushBox());
     }
     async function count() { var l = await loadNotes(); chatAlerts(l); var n = l.filter(function (x) { return !x.read_at; }).length; cnt.textContent = String(n); cnt.style.display = n ? "" : "none"; return l; }
     async function toggle(force) {
