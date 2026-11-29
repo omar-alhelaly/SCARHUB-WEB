@@ -220,7 +220,30 @@
     if (n.kind === "payment_approved") return tr("Your payment" + plan + " was approved. Your subscription is active.", "دفعتك" + plan + " اتقبلت. اشتراكك اتفعّل.");
     if (n.kind === "payment_rejected") return tr("Your payment" + plan + " was rejected." + (m.reason ? " Reason: " + m.reason : ""), "دفعتك" + plan + " اترفضت." + (m.reason ? " السبب: " + m.reason : ""));
     if (n.kind === "payment_submitted") return tr("New payment proof from " + (m.user || "a user") + ": " + (m.amount / 100).toFixed(2) + " " + m.currency + (m.plan ? " (" + m.plan + ")" : "") + ". Review it in Admin > Payments.", "إثبات دفع جديد من " + (m.user || "مستخدم") + ": " + (m.amount / 100).toFixed(2) + " " + m.currency + (m.plan ? " (" + m.plan + ")" : "") + ". راجعه في Admin > المدفوعات.");
+    if (n.kind === "dm_message" || n.kind === "admins_message" || n.kind === "help_message") {
+      var c = +m.count || 1, f = m.from || "?", v = !!m.voice, cn = c > 1 ? " (" + c + ")" : "";
+      if (n.kind === "dm_message") return tr((v ? "New private voice message from " : "New private message from ") + f + cn, (v ? "رسالة صوتية خاصة جديدة من " : "رسالة خاصة جديدة من ") + f + cn);
+      if (n.kind === "admins_message") return tr("New message in the Admins room from " + f + cn, "رسالة جديدة في غرفة الإدارة من " + f + cn);
+      return tr("New message in Help from " + f + cn, "رسالة جديدة في المساعدة من " + f + cn);
+    }
     return "";
+  }
+  function noteLink(n) {
+    var m = n.meta || {};
+    if (n.kind === "dm_message" && m.key) return "community.html#dm=" + m.key;
+    if (n.kind === "admins_message") return "community.html#chan=admins";
+    if (n.kind === "help_message") return "community.html#chan=help";
+    return null;
+  }
+  var NOTE_CHAT = { dm_message: 1, admins_message: 1, help_message: 1 }, noteSeen = null;
+  function chatAlerts(list) {
+    var cur = {}; list.forEach(function (n) { if (NOTE_CHAT[n.kind] && !n.read_at) cur[n.id + "|" + n.created_at] = n; });
+    if (noteSeen === null) { noteSeen = {}; Object.keys(cur).forEach(function (k) { noteSeen[k] = 1; }); return; }
+    Object.keys(cur).forEach(function (k) {
+      if (noteSeen[k]) return; noteSeen[k] = 1; var n = cur[k], txt = noteText(n);
+      try { toast("\u2709 " + txt); } catch (e) {}
+      try { if (document.hidden && window.Notification && Notification.permission === "granted") { var nt = new Notification("SCAR", { body: txt, tag: "scar-" + n.kind + (n.meta && n.meta.key || "") }); nt.onclick = function () { window.focus(); var l = noteLink(n); if (l) location.href = l; nt.close(); }; } } catch (e) {}
+    });
   }
   /* live updates: Supabase Realtime plus a 20 second poll as fallback */
   var noteSubs = [], paySubs = [], noteChan = null, payChan = null, pollOn = false;
@@ -274,11 +297,13 @@
       list.slice(0, 15).forEach(function (n) {
         var r = h("div", { "class": "nrow" + (n.read_at ? "" : " u") }, h("span", { text: noteText(n) }), h("span", { "class": "hint", text: new Date(n.created_at).toLocaleString(EN() ? "en-GB" : "ar-EG", { hour12: true }) }));
         if (n.kind === "payment_submitted" && isStaff()) r.appendChild(h("a", { href: "admin.html#payments", text: tr("Open Admin > payments", "افتح الإدارة > المدفوعات") }));
-        pnl.appendChild(r); noteExtras(n, r);
+        var nl = noteLink(n); if (nl) r.appendChild(h("a", { href: nl, text: tr("Open chat", "افتح الشات") })); pnl.appendChild(r); noteExtras(n, r);
       });
       pnl.appendChild(h("p", null, h("a", { href: "account.html#inbox", text: tr("Open full inbox", "افتح صندوق الرسائل كامل") })));
+      if (window.Notification && Notification.permission === "default") pnl.appendChild(h("button", { type: "button", "class": "btn", text: tr("Turn on browser alerts", "شغّل تنبيهات المتصفح"), on: { click: function (e) { e.stopPropagation(); try { Notification.requestPermission().then(function () { render(list); }); } catch (x) {} } } }));
+      else if (window.Notification && Notification.permission === "granted") pnl.appendChild(h("p", { "class": "hint", text: tr("Browser alerts are on (while the site is open in a tab).", "تنبيهات المتصفح شغالة (والموقع مفتوح في تاب).") }));
     }
-    async function count() { var l = await loadNotes(), n = l.filter(function (x) { return !x.read_at; }).length; cnt.textContent = String(n); cnt.style.display = n ? "" : "none"; return l; }
+    async function count() { var l = await loadNotes(); chatAlerts(l); var n = l.filter(function (x) { return !x.read_at; }).length; cnt.textContent = String(n); cnt.style.display = n ? "" : "none"; return l; }
     async function toggle(force) {
       open = force === undefined ? !open : force; pnl.style.display = open ? "block" : "none"; if (!open) return;
       var l = await loadNotes(); await render(l);
@@ -311,7 +336,7 @@
     list.forEach(function (n) {
       var nr = h("div", { "class": "row", style: "flex-direction:column;align-items:flex-start;gap:2px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)" + (n.read_at ? "" : ";border-inline-start:3px solid var(--r);padding-inline-start:8px") },
         h("span", { text: noteText(n) }), h("span", { "class": "hint", text: new Date(n.created_at).toLocaleString(EN() ? "en-GB" : "ar-EG", { hour12: true }) }));
-      p.appendChild(nr); noteExtras(n, nr);
+      var nl2 = noteLink(n); if (nl2) nr.appendChild(h("a", { href: nl2, text: tr("Open chat", "افتح الشات") })); p.appendChild(nr); noteExtras(n, nr);
     });
     if (list.some(function (n) { return !n.read_at; })) { await sb.rpc("mark_notifications_read"); var d = document.getElementById("inboxdot"); if (d) d.remove(); var il = document.getElementById("inboxlink"); if (il) il.textContent = tr("Inbox", "الرسائل"); }
   }
@@ -1020,7 +1045,8 @@
       }
       el.setAttribute("data-id", m.id); return el;
     }
-    function openDm(id) { closePop(); cur = "dm:" + id; lastSig = ""; lastRsig = ""; rx = {}; Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-c") === "dmlist"); }); say(err, ""); load(); }
+    function markChatRead(kind, key) { try { sb.rpc("mark_chat_notifications_read", { p_kind: kind, p_key: key }).then(function () {}, function () {}); } catch (e) {} }
+    function openDm(id) { markChatRead("dm_message", id); closePop(); cur = "dm:" + id; lastSig = ""; lastRsig = ""; rx = {}; Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-c") === "dmlist"); }); say(err, ""); load(); }
     window.__scarOpenDm = openDm;
     function dmNotice() { return h("p", { "class": "hint", style: "border:1px solid #d4a017;border-radius:8px;padding:8px;margin:0 0 8px;color:#d4a017", text: DM_NOTICE() }); }
     async function loadDmList() {
@@ -1031,12 +1057,15 @@
       rows.forEach(function (t, i) { var p = names[others[i]] || { display_name: "?", avatar: "b1" }; log.appendChild(h("div", { "class": "cm", style: "cursor:pointer", on: { click: function () { openDm(t.id); } } }, h("div", { "class": "av" }, avatarSvg(p.avatar, p.id)), h("div", { style: "flex:1" }, h("b", { text: p.display_name }), badgesEl(p.role, p.subscribed, p.plan_name), h("p", { "class": "hint", text: fmtTime(t.last_at) })))); });
     }
     async function loadDm() {
-      var tid = cur.slice(3), r = await sb.from("dm_messages").select("id,sender,body,created_at,deleted_at").eq("thread_id", tid).order("created_at", { ascending: false }).limit(60), rows = (r.data || []).reverse();
+      var tid = cur.slice(3), r = await sb.from("dm_messages").select("id,sender,body,created_at,deleted_at,audio_path,audio_secs").eq("thread_id", tid).order("created_at", { ascending: false }).limit(60), rows = (r.data || []).reverse();
       var sg = cur + ":" + rows.map(function (x) { return x.id; }).join(","), changed = await syncRx("dm", rows.map(function (x) { return x.id; })); queueRc("dm", rows, "sender");
       if (sg === lastSig) { if (changed) paintAll(); return; } lastSig = sg;
       var atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80; await who(rows.map(function (x) { return x.sender; }));
+      if (Date.now() - urlsAt > 3000000) { urls = {}; urlsAt = Date.now(); }
+      var needD = rows.filter(function (x) { return x.audio_path && !urls[x.audio_path]; }).map(function (x) { return x.audio_path; });
+      if (needD.length) { var sd = await sb.storage.from("chat-voice").createSignedUrls(needD, 3600); (sd.data || []).forEach(function (s3) { if (s3.signedUrl && s3.path) urls[s3.path] = s3.signedUrl; }); }
       clear(log); log.appendChild(h("button", { "class": "btn", type: "button", text: tr("\u2190 All private chats", "\u2190 كل الشاتات الخاصة"), on: { click: function () { select("dmlist"); } } })); log.appendChild(dmNotice());
-      rows.forEach(function (m) { var p = names[m.sender] || { display_name: "?", avatar: "b1" }, hd = h("div", { style: "flex:1" }, h("b", { text: p.display_name }), badgesEl(p.role, p.subscribed, p.plan_name, p.title)), row = h("div", { "class": "cm" }, h("div", { "class": "av", style: "cursor:pointer", on: { click: function () { openProfile(m.sender); } } }, avatarSvg(p.avatar, p.id)), hd, m.sender === me.id ? h("button", { "class": "btn", type: "button", text: tr("Delete", "احذف"), "aria-label": tr("Delete message", "احذف الرسالة"), on: { click: function () { delMsg("dm", m.id); } } }) : null); var pl = reactUi("dm", m.id, hd, row, m.sender === me.id, m.created_at); hd.appendChild(h("p", { text: m.body })); hd.appendChild(pl); log.appendChild(row); });
+      rows.forEach(function (m) { var p = names[m.sender] || { display_name: "?", avatar: "b1" }, hd = h("div", { style: "flex:1" }, h("b", { text: p.display_name }), badgesEl(p.role, p.subscribed, p.plan_name, p.title)), row = h("div", { "class": "cm" }, h("div", { "class": "av", style: "cursor:pointer", on: { click: function () { openProfile(m.sender); } } }, avatarSvg(p.avatar, p.id)), hd, m.sender === me.id ? h("button", { "class": "btn", type: "button", text: tr("Delete", "احذف"), "aria-label": tr("Delete message", "احذف الرسالة"), on: { click: function () { delMsg("dm", m.id); } } }) : null); var pl = reactUi("dm", m.id, hd, row, m.sender === me.id, m.created_at); hd.appendChild(m.audio_path ? (urls[m.audio_path] ? voicePlayer(urls[m.audio_path], m.audio_secs) : h("p", { "class": "hint", text: tr("Voice message (loading)", "رسالة صوتية (بتحمّل)") })) : h("p", { text: m.body })); hd.appendChild(pl); log.appendChild(row); });
       if (atEnd || !log.getAttribute("data-dm")) { log.scrollTop = log.scrollHeight; log.setAttribute("data-dm", "1"); }
     }
     async function load() {
@@ -1052,7 +1081,7 @@
       clear(log); rows.forEach(function (m) { log.appendChild(line(m)); }); if (atEnd || !log.getAttribute("data-init")) { log.scrollTop = log.scrollHeight; log.setAttribute("data-init", "1"); }
     }
     function select(c) {
-      closePop(); cur = c; lastSig = ""; lastRsig = ""; rx = {}; log.removeAttribute("data-dm"); log.removeAttribute("data-init"); if (sub) sb.removeChannel(sub);
+      if (c === "help" || c === "admins") markChatRead(c + "_message", c); closePop(); cur = c; lastSig = ""; lastRsig = ""; rx = {}; log.removeAttribute("data-dm"); log.removeAttribute("data-init"); if (sub) sb.removeChannel(sub);
       sub = sb.channel("chat-" + c).on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "channel=eq." + c }, load).on("postgres_changes", { event: "*", schema: "public", table: "chat_reactions" }, load).subscribe();
       Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-c") === c); }); load();
     }
@@ -1071,7 +1100,7 @@
     function vCleanup() { var s = vstate; vstate = null; if (!s) return; clearInterval(s.tick); clearTimeout(s.cap); cancelAnimationFrame(s.raf); try { s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { s.ac && s.ac.close(); } catch (e) {} if (s.bar.parentNode) s.bar.parentNode.removeChild(s.bar); form.style.display = "flex"; }
     micBtn.addEventListener("click", async function () {
       if (vbusy || vstate) return;
-      if (cur !== "general" && cur !== "admins") return say(err, tr("Voice messages are for the community chat only.", "الرسائل الصوتية للشات العام بس."), "err");
+      if (cur === "dmlist") return say(err, tr("Open a chat first.", "افتح شات الأول."), "err");
       if (!navigator.mediaDevices || !window.MediaRecorder) return say(err, tr("Voice recording is not supported in this browser.", "التسجيل الصوتي مش مدعوم في المتصفح ده."), "err");
       var mt = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].filter(function (x) { return MediaRecorder.isTypeSupported(x); })[0];
       if (!mt) return say(err, tr("Voice recording is not supported in this browser.", "التسجيل الصوتي مش مدعوم في المتصفح ده."), "err");
@@ -1099,7 +1128,7 @@
         say(err, tr("Sending...", "بيتبعت..."), "");
         var path = me.id + "/" + crypto.randomUUID() + "." + ext, up = await sb.storage.from("chat-voice").upload(path, blob, { contentType: base, upsert: false });
         if (up.error) { try { console.error("voice upload", up.error); } catch (e) {} return say(err, vErr(up.error), "err"); }
-        var r = await sb.from("chat_messages").insert({ channel: cur, user_id: me.id, body: "", audio_path: path, audio_secs: secs });
+        var r = cur.indexOf("dm:") === 0 ? await sb.from("dm_messages").insert({ thread_id: cur.slice(3), sender: me.id, body: "", audio_path: path, audio_secs: secs }) : await sb.from("chat_messages").insert({ channel: cur, user_id: me.id, body: "", audio_path: path, audio_secs: secs });
         if (r.error) { try { console.error("voice insert", r.error); } catch (e) {} say(err, tr("Could not send the voice message: ", "ماقدرتش أبعت الرسالة الصوتية: ") + (r.error.message || ""), "err"); } else { say(err, ""); load(); }
       }
       bSend.addEventListener("click", function () { finish(true); }); bCancel.addEventListener("click", function () { finish(false); });
@@ -1115,7 +1144,7 @@
       var rows2 = q.data || []; if (!rows2.length) bansBox.appendChild(h("p", { text: tr("No active chat bans.", "مفيش حظر شغال.") }));
       rows2.forEach(function (b) { bansBox.appendChild(h("div", { style: "display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;flex-wrap:wrap" }, h("span", { text: b.name + " - " + (b.reason || "") + " (" + (b.expires_at ? tr("until ", "لحد ") + fmtTime(b.expires_at) : tr("no end date", "من غير تاريخ انتهاء")) + ")" }), h("button", { "class": "btn", type: "button", text: tr("Unban", "فك الحظر"), on: { click: async function () { var x = await sb.rpc("chat_unban_user", { target: b.user_id }); say(err, x.error ? x.error.message : tr("Ban lifted.", "اتفك الحظر."), x.error ? "err" : "ok"); bansBtn.click(); bansBtn.click(); } } }))); });
     } } }); tabs.appendChild(bansBtn); }
-    box.appendChild(h("div", { "class": "panel" }, h("h2", { text: tr("Community", "المجتمع") }), rules, tabs, bansBox, log, form, err)); app.appendChild(box); var dmh = location.hash.match(/^#dm=([0-9a-f-]{36})$/); if (dmh) { select("dmlist"); openDm(dmh[1]); } else select("general");
+    box.appendChild(h("div", { "class": "panel" }, h("h2", { text: tr("Community", "المجتمع") }), rules, tabs, bansBox, log, form, err)); app.appendChild(box); var dmh = location.hash.match(/^#dm=([0-9a-f-]{36})$/), chh = location.hash.match(/^#chan=(help|admins|labs|general)$/); if (dmh) { select("dmlist"); openDm(dmh[1]); } else if (chh && chans.some(function (c) { return c[0] === chh[1]; })) select(chh[1]); else select("general");
   }
 
   /* ---------- admin ---------- */
