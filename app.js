@@ -194,7 +194,7 @@
     if (!CFG.url || !CFG.anonKey || !window.supabase) { if (PAGE !== "tools" && PAGE) off(); return false; }
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" } });
     sb.auth.onAuthStateChange(function (ev) { if (ev === "PASSWORD_RECOVERY") recovering = true; });
-    var cm = PAGE === "login" ? location.search.match(/[?&]code=([^&]+)/) : null;
+    var cm = PAGE === "login" ? location.search.match(/[?&]code=([^&]+)/) : null; if (PAGE === "login" && /[?&]type=recovery/.test(location.search)) recovering = true;
     if (cm) { try { await sb.auth.exchangeCodeForSession(decodeURIComponent(cm[1])); } catch (e) {} history.replaceState(null, "", location.pathname); }
     var s = (await sb.auth.getSession()).data.session;
     if (s) {
@@ -471,7 +471,7 @@
       var fe = email.value.trim(); if (!EMAIL_RE.test(fe)) return say(msg, tr("Enter your email first.", "اكتب إيميلك الأول."), "err");
       var fc = takeCaptcha(); if (!fc) return say(msg, tr("Please complete the check above first.", "كمّل التحقق اللي فوق الأول."), "err");
       forgot.disabled = true;
-      var rr = await sb.auth.resetPasswordForEmail(fe, { captchaToken: fc, redirectTo: location.origin + location.pathname.replace(/[^/]*$/, "") + "login.html" });
+      var rr = await sb.auth.resetPasswordForEmail(fe, { captchaToken: fc, redirectTo: location.origin + location.pathname.replace(/[^/]*$/, "") + "login.html?type=recovery" });
       forgot.disabled = false;
       if (rr.error) return say(msg, tr("Could not send the email.", "ماقدرناش نبعت الإيميل.") + " [" + (rr.error.code || rr.error.status || "error") + "]", "err");
       say(msg, tr("If an account exists for that email, we sent a reset link.", "لو في حساب بالإيميل ده، بعتنا لينك إعادة الباسورد."), "ok");
