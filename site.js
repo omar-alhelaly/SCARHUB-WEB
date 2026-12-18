@@ -72,12 +72,52 @@ window.addEventListener('DOMContentLoaded',function(){
  $('nav .links a').forEach(function(a){a.addEventListener('click',function(){nav.classList.remove('open')})});
  // tools page: search + class chips
  var q=document.getElementById('q'),st={c:'all',q:''};
+ var LIMIT=8,LIM={};
+ function limit(){
+  $('.cls').forEach(function(sec){
+   var id=sec.id||'', cards=$('.card',sec).filter(function(c){return c.style.display!='none'});
+   var n=LIM[id]||LIMIT, ar=(localStorage.l||'en')=='ar';
+   cards.forEach(function(c,i){c.style.display=i<n?'':'none'});
+   var old=sec.querySelector('.morewrap'); if(old&&old.parentNode)old.parentNode.removeChild(old);
+   if(cards.length>n){
+    var rest=cards.length-n, w=document.createElement('div'); w.className='morewrap';
+    w.style.cssText='grid-column:1/-1;display:flex;justify-content:center;padding:14px 0 4px';
+    var b=document.createElement('button'); b.type='button'; b.className='btn morecls';
+    b.textContent=ar?('\u0627\u0639\u0631\u0636 '+rest+' \u0643\u0645\u0627\u0646'):('Show '+rest+' more');
+    b.onclick=function(){LIM[id]=n+24;filt()};
+    w.appendChild(b); sec.appendChild(w);
+   }
+  });
+ }
  function filt(){var n=0;$('.card').forEach(function(c){var th=c.dataset.o=='third';var ok=(st.c=='all'||(st.c=='third'?th:st.c=='zenoth'?!th:c.dataset.c==st.c))&&c.dataset.name.indexOf(st.q)>-1;c.style.display=ok?'':'none';if(ok)n++});
   $('.cls').forEach(function(s){var vis=$('.card',s).some(function(c){return c.style.display!='none'});s.style.display=vis?'':'none'});
+  limit();
   var e=document.getElementById('empty');if(e)e.style.display=n?'none':'block'}
  if(q)q.oninput=function(e){st.q=e.target.value.toLowerCase().trim();filt()};
  $('.chip').forEach(function(c){c.onclick=function(){st.c=c.dataset.c;$('.chip').forEach(function(x){x.classList.toggle('on',x===c)});filt()}});
  if(location.hash.indexOf('#c-')==0){var id=location.hash.slice(3);var ch=$('.chip').filter(function(x){return x.dataset.c==id})[0];if(ch)ch.click()}
+ try{var tsec=document.getElementById('tools');
+  if(tsec){var obs=new MutationObserver(function(ms){var has=false;ms.forEach(function(m){[].forEach.call(m.addedNodes,function(nd){if(nd.nodeType===1&&/card/.test(nd.className||''))has=true})});if(has){clearTimeout(window.__scarFilt);window.__scarFilt=setTimeout(filt,60)}});
+   obs.observe(tsec,{childList:true,subtree:true});filt()}
+ }catch(e){}
+ // third-party cards that now have a detail page: point them at it
+ try{var TP=[['nmap','Nmap'],['amass','Amass'],['theharvester','theHarvester'],['nuclei','Nuclei'],['wireshark','Wireshark'],['volatility3','Volatility 3'],['autopsy','Autopsy'],['yara','YARA'],['lynis','Lynis'],['trivy','Trivy'],['gitleaks','Gitleaks'],['owasp-zap','OWASP ZAP'],['cyberchef','CyberChef'],['hashcat','Hashcat'],['ghidra','Ghidra'],['mobsf','MobSF'],['ardupilot','ArduPilot'],['misp','MISP']];
+  TP.forEach(function(x){var hit=null;
+   $('article.card.third').some(function(a){var h=a.querySelector('h3');if(h&&h.textContent.trim()===x[1]){hit=a;return true}return false});
+   if(!hit)return;
+   var dn=hit.getAttribute('data-name')||''; if(dn.indexOf(x[0]+' ')!==0)hit.setAttribute('data-name',x[0]+' '+dn);
+   var ft=hit.querySelector('.foot'); if(ft&&!ft.querySelector('a[href^="tool.html"]')){var dl=document.createElement('a');dl.className='more';dl.href='tool.html?t='+x[0];dl.dataset.en='Details';dl.dataset.ar='\u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644';dl.textContent='Details';ft.appendChild(dl)}
+  });
+ }catch(e){}
+ // tool page: the heading and the page title are the tool, not the word "Tool"
+ try{if((document.body.dataset.page||'')==='tool'){
+  var setT=function(){var h=document.querySelector('#app .panel h1');if(!h)return false;var n=(h.textContent||'').trim();if(!n)return false;
+   var ti=n+' | SCARHUB';document.title=ti;document.documentElement.dataset.ten=ti;document.documentElement.dataset.tar=ti;
+   var d=document.querySelector('meta[name=description]');var p=document.querySelector('#app .panel p');
+   if(d&&p)d.setAttribute('content',(n+': '+(p.textContent||'').trim()).slice(0,155));
+   return true};
+  if(!setT()){var mo2=new MutationObserver(function(){if(setT())mo2.disconnect()});mo2.observe(document.getElementById('app')||document.body,{childList:true,subtree:true})}
+ }}catch(e){}
  // counters
  $('[data-count]').forEach(function(e){var to=+e.dataset.count,s=0,step=Math.max(1,Math.ceil(to/25));var iv=setInterval(function(){s+=step;if(s>=to){s=to;clearInterval(iv)}e.textContent=s},35)});
  // reveal
