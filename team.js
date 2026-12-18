@@ -31,7 +31,7 @@
   function memberPage(root) {
     var slug = (location.search.match(/[?&]m=([a-z0-9-]+)/) || [])[1], m = find(slug);
     root.textContent = "";
-    if (!m) { root.appendChild(h("div", { "class": "tm-empty" }, h("p", { text: tr("This team member was not found.", "العضو ده مش موجود.") }), h("a", { href: "team.html", text: tr("Back to the team", "ارجع للفريق") }))); return; }
+    if (!m) { document.title = tr("The team", "الفريق") + " | SCARHUB"; teamPage(root); return; }
     var l = L(), nx = D[m.n % D.length], parts = m.name[l].split(" "), cut = Math.ceil(parts.length / 2);
     document.title = m.name[l] + " | SCARHUB";
     var wrap = h("div", { "class": "mb" });
