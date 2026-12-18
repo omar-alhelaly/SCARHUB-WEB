@@ -3,7 +3,20 @@ var D=document,id=(new URLSearchParams(location.search).get('i')||''),I=(window.
 var ih=D.getElementById('ih'),ib=D.getElementById('ib');
 function el(t,a,txt){var e=D.createElement(t);if(a)for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
 function bi(t,en,ar,a){var e=el(t,a,en);e.dataset.en=en;e.dataset.ar=ar;return e}
-if(!I){ih.appendChild(bi('h1','Research not found','البحث مش موجود'));ib.appendChild(bi('p','Pick an item from the list.','اختار حاجة من القائمة.'));return}
+if(!I){list();return}
+function list(){
+ D.title='Research & reports | SCARHUB';D.documentElement.dataset.ten=D.title;D.documentElement.dataset.tar='بحوث وتقارير | SCARHUB';
+ var eb=el('span',{'class':'eyebrow'});eb.appendChild(bi('span','Research & Reports','بحوث وتقارير'));ih.appendChild(eb);
+ ih.appendChild(bi('h1','Research & Reports','بحوث وتقارير'));
+ ih.appendChild(bi('p','Real research papers and reports from the web, summarised in our own words with credit and a link to the original.','أبحاث وتقارير حقيقية من النت، ملخصة بكلماتنا مع النسبة للمصدر ولينك للأصل.'));
+ var g=el('div',{'class':'grid'}); var D2=window.SCAR_RES||{};
+ Object.keys(D2).forEach(function(k){var x=D2[k];if(!x||!x.t)return;
+  var a=el('a',{'class':'card',href:'research-read.html?i='+encodeURIComponent(k),style:'text-decoration:none;color:inherit'});
+  var top=el('div',{'class':'top'});top.appendChild(bi('h3',x.t[0],x.t[1]));
+  if(x.tag){var tg=el('span',{'class':'tag'},x.tag);top.appendChild(tg)}a.appendChild(top);
+  a.appendChild(bi('p',x.sum[0],x.sum[1]));g.appendChild(a)});
+ ib.appendChild(g);
+}
 var L=localStorage.l||'en',i=L=='ar'?1:0;
 D.title=I.t[0]+' | SCARHUB';D.documentElement.dataset.ten=D.title;D.documentElement.dataset.tar=I.t[1]+' | SCARHUB';
 var eb=el('span',{'class':'eyebrow'});eb.appendChild(el('span',null,I.tag));ih.appendChild(eb);
