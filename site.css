@@ -305,3 +305,6 @@ nav .links .ddm a{white-space:nowrap}
 @media (min-width:901px){.hero .wrap{padding-top:44px}}
 @media (min-width:901px){.hero .cta .btn{padding-left:14px;padding-right:14px}.hero .cta{gap:10px}}
 @media (min-width:1200px){#free-paths .g{grid-template-columns:repeat(5,1fr)}}
+
+/* contact form honeypot: keep the off-screen field out of the layout so it cannot widen the page in RTL */
+input[name="website"][aria-hidden="true"]{left:auto!important;right:auto!important;top:0!important;clip-path:inset(50%)!important}
